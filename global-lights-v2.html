@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="LUMINA — A living digital planet. Humans collectively light up Earth at night, one click at a time." />
+    <title>LUMINA · A living digital planet</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://esm.sh/three@0.160.0",
+            "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        :root {
+            --bg-deep: #02040a;
+            --bg-1:    #060a14;
+            --line:    rgba(125, 211, 252, 0.10);
+            --line-2:  rgba(125, 211, 252, 0.18);
+            --text:    #e6ebf5;
+            --muted:   #8d93a4;
+            --muted-2: #565b6a;
+            --amber:   #fbbf24;
+            --yellow:  #fde047;
+            --gold:    #f5c14a;
+            --warm:    #fef3c7;
+            --emerald: #34d399;
+            --sky:     #7dd3fc;
+        }
+
+        html, body {
+            background: var(--bg-deep);
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        body { min-height: 100vh; overflow-x: hidden; }
+
+        .logo-font { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.02em; }
+        .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        .tabular { font-variant-numeric: tabular-nums; }
+
+        /* --- Starfield background (full-screen, behind everything except header bg) --- */
+        .space-bg {
+            position: fixed; inset: 0; z-index: -2;
+            background:
+                radial-gradient(1200px 700px at 50% -18%, rgba(56, 189, 248, 0.14), transparent 58%),
+                radial-gradient(900px 520px at 82% 8%, rgba(251, 191, 36, 0.08), transparent 60%),
+                radial-gradient(900px 700px at 0% 100%, rgba(125, 211, 252, 0.06), transparent 65%),
+                #02040a;
+        }
+        .space-bg::before {
+            content: '';
+            position: absolute; inset: 0;
+            background-image:
+                radial-gradient(1.2px 1.2px at 12% 18%, rgba(255,255,255,0.85), transparent 65%),
+                radial-gradient(0.9px 0.9px at 28% 72%, rgba(255,255,255,0.55), transparent 70%),
+                radial-gradient(1.4px 1.4px at 65% 16%, rgba(255,255,255,0.85), transparent 65%),
+                radial-gradient(0.9px 0.9px at 78% 64%, rgba(255,255,255,0.55), transparent 70%),
+                radial-gradient(1.4px 1.4px at 91% 31%, rgba(255,255,255,0.85), transparent 65%),
+                radial-gradient(0.7px 0.7px at 18% 47%, rgba(255,255,255,0.45), transparent 70%),
+                radial-gradient(0.8px 0.8px at 47% 87%, rgba(255,255,255,0.5), transparent 70%),
+                radial-gradient(0.6px 0.6px at 84% 88%, rgba(255,255,255,0.4), transparent 70%);
+            background-repeat: no-repeat;
+            opacity: 0.85;
+        }
+
+        /* --- Marquee --- */
+        .marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+        .marquee-track { display: inline-flex; animation: marquee 60s linear infinite; }
+        .marquee:hover .marquee-track { animation-play-state: paused; }
+        @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+        /* --- Section labels --- */
+        .section-label { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 600; color: var(--muted-2); }
+
+        /* --- Glass cards --- */
+        .card {
+            background: linear-gradient(180deg, rgba(10, 14, 22, 0.72), rgba(4, 8, 16, 0.72));
+            border: 1px solid var(--line);
+            border-radius: 22px;
+            backdrop-filter: blur(18px) saturate(1.2);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 24px 70px -38px rgba(0,0,0,0.95);
+        }
+        .card-hover:hover { border-color: var(--line-2); }
+
+        /* --- Buttons --- */
+        .btn-primary {
+            background: linear-gradient(135deg, #fde047 0%, #fbbf24 50%, #f59e0b 100%);
+            color: #1a0f02;
+            font-weight: 600;
+            box-shadow: 0 12px 36px -10px rgba(251, 191, 36, 0.55), inset 0 1px 0 rgba(255,255,255,0.45);
+            transition: transform 120ms ease, box-shadow 200ms ease, filter 200ms ease;
+        }
+        .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 16px 44px -10px rgba(251, 191, 36, 0.7), inset 0 1px 0 rgba(255,255,255,0.5); }
+        .btn-primary:active { transform: translateY(0) scale(0.985); }
+        .btn-primary:disabled { filter: grayscale(0.5) brightness(0.7); cursor: not-allowed; transform: none; }
+
+        .btn-ghost { background: rgba(10, 14, 22, 0.7); border: 1px solid var(--line); color: var(--text); transition: all 160ms ease; }
+        .btn-ghost:hover { background: rgba(20, 26, 38, 0.9); border-color: var(--line-2); }
+
+        /* --- Live dot --- */
+        .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75); animation: live-pulse 1.8s infinite; }
+        @keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75); } 70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); } 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); } }
+
+        /* --- Globe shell --- */
+        .globe-shell {
+            position: relative;
+            border-radius: 28px;
+            overflow: hidden;
+            background: radial-gradient(1100px 650px at 50% 50%, rgba(56,189,248,0.07), transparent 55%), #02040a;
+            box-shadow:
+                0 0 0 1px rgba(125, 211, 252, 0.10),
+                0 80px 140px -50px rgba(0,0,0,0.95),
+                inset 0 0 200px rgba(2, 6, 23, 0.65);
+            isolation: isolate;
+        }
+        #globe-canvas { display: block; width: 100%; height: 100%; }
+
+        /* --- Country row --- */
+        .country-row {
+            transition: transform 200ms cubic-bezier(0.4,0,0.2,1), background-color 200ms ease, border-color 200ms ease;
+            border: 1px solid transparent;
+        }
+        .country-row:hover { background-color: rgba(20, 26, 38, 0.6); border-color: var(--line-2); transform: translateX(3px); }
+        .country-row.is-user { background: linear-gradient(90deg, rgba(251,191,36,0.10), rgba(251,191,36,0)); border-color: rgba(251,191,36,0.25); }
+
+        /* --- Stat number flash --- */
+        .num-shift { transition: color 600ms ease; }
+        .num-flash { color: var(--yellow) !important; }
+
+        /* --- Toast --- */
+        .toast { background: rgba(10, 14, 22, 0.96); border: 1px solid var(--line-2); backdrop-filter: blur(14px); box-shadow: 0 24px 60px -10px rgba(0,0,0,0.8); }
+
+        /* --- Glow accent --- */
+        .accent-glow { box-shadow: 0 0 24px rgba(251,191,36,0.35), 0 0 64px rgba(251,191,36,0.15); }
+
+        /* --- Modal --- */
+        .modal-backdrop { background: radial-gradient(1200px 600px at 50% 0%, rgba(56,189,248,0.06), rgba(0,0,0,0.78) 60%); backdrop-filter: blur(8px); }
+
+        /* --- Map HUD --- */
+        .hud-card {
+            background: rgba(4, 8, 16, 0.55);
+            backdrop-filter: blur(18px) saturate(1.3);
+            border: 1px solid rgba(125,211,252,0.18);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 24px 60px -32px rgba(0,0,0,0.95);
+        }
+
+        /* --- Rank chips --- */
+        .rank-1 { background: linear-gradient(135deg, rgba(251,191,36,0.22), rgba(251,191,36,0.05)); color: #fde047; border: 1px solid rgba(251,191,36,0.3); }
+        .rank-2 { background: rgba(203,213,225,0.08); color: #e2e8f0; border: 1px solid rgba(203,213,225,0.18); }
+        .rank-3 { background: rgba(180,83,9,0.15); color: #fcd34d; border: 1px solid rgba(180,83,9,0.3); }
+
+        /* --- Streak flame --- */
+        .streak-flame { filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.6)); }
+
+        /* --- Globe loading --- */
+        .globe-loader { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: opacity 600ms ease; z-index: 5; }
+        .globe-loader.hidden { opacity: 0; pointer-events: none; }
+        .loader-ring {
+            width: 56px; height: 56px;
+            border: 2px solid rgba(125,211,252,0.18);
+            border-top-color: rgba(125,211,252,0.95);
+            border-radius: 50%;
+            animation: spin 1.2s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* --- Focus rings --- */
+        button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; border-radius: 8px; }
+
+        /* --- Scroll --- */
+        .nice-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .nice-scroll::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
+        .nice-scroll::-webkit-scrollbar-track { background: transparent; }
+    </style>
+</head>
+<body class="text-zinc-100">
+
+    <div class="space-bg"></div>
+
+    <!-- ============= HEADER ============= -->
+    <header class="sticky top-0 z-40 border-b border-zinc-800/70 bg-[rgba(2,4,10,0.78)] backdrop-blur-xl">
+        <div class="max-w-screen-2xl mx-auto px-6 lg:px-8 py-4 flex items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 flex items-center justify-center accent-glow">
+                    <svg viewBox="0 0 24 24" class="w-5 h-5 text-zinc-950" fill="currentColor"><path d="M12 1l2.5 7.5L22 11l-7.5 2.5L12 21l-2.5-7.5L2 11l7.5-2.5L12 1z"/></svg>
+                </div>
+                <div class="leading-tight">
+                    <div class="logo-font text-2xl font-semibold tracking-tight">LUMINA</div>
+                    <div class="mono text-[10px] text-amber-400/90 tracking-[0.2em] -mt-0.5">EARTH·AT·NIGHT · v3</div>
+                </div>
+            </div>
+
+            <div class="hidden md:flex items-center gap-8 text-sm">
+                <div class="flex items-center gap-2.5">
+                    <div class="live-dot"></div>
+                    <div class="leading-tight">
+                        <div class="mono tabular text-emerald-400 text-base font-semibold num-shift" id="total-lights">0</div>
+                        <div class="text-[10px] text-zinc-500 -mt-0.5">lights ignited</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/></svg>
+                    <div class="leading-tight">
+                        <div class="tabular text-base font-semibold" id="active-countries">0</div>
+                        <div class="text-[10px] text-zinc-500 -mt-0.5">countries glowing</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><path d="M5 8c4-3 10-3 14 0"/><path d="M5 16c4 3 10 3 14 0"/></svg>
+                    <div class="leading-tight">
+                        <div class="tabular text-base font-semibold" id="sun-status">—</div>
+                        <div class="text-[10px] text-zinc-500 -mt-0.5" id="sun-utc">UTC —:—</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] mono tracking-wider bg-zinc-900/70 border border-zinc-800">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span class="text-amber-300">LIVE EARTH</span>
+                </span>
+                <button id="how-btn" class="btn-ghost px-3.5 py-2 text-xs font-medium rounded-xl flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                    <span>How it works</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ============= LIVE MARQUEE ============= -->
+    <div class="border-b border-zinc-800/70 bg-zinc-950/60">
+        <div class="max-w-screen-2xl mx-auto px-6 lg:px-8 py-2.5 flex items-center gap-4">
+            <span class="px-2 py-0.5 rounded text-[10px] mono font-semibold tracking-[0.18em] bg-zinc-900 border border-zinc-800 text-zinc-400">LIVE FROM EARTH</span>
+            <div class="marquee flex-1">
+                <div class="marquee-track items-center gap-x-10 text-sm" id="marquee-content"></div>
+            </div>
+            <button id="post-btn" class="flex-shrink-0 hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-100 text-zinc-950 hover:bg-yellow-300 transition-colors">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5h2a2 2 0 012 2v10l-4-2-4 2V7a2 2 0 012-2z"/></svg>
+                Post message
+            </button>
+        </div>
+    </div>
+
+    <!-- ============= MAIN ============= -->
+    <main class="max-w-screen-2xl mx-auto px-6 lg:px-8 pt-5 pb-10">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+            <!-- Globe column -->
+            <section class="lg:col-span-8">
+                <div class="flex items-end justify-between mb-3 px-1 gap-3">
+                    <div>
+                        <h1 class="logo-font text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-3">
+                            Earth · live
+                            <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 border border-emerald-800/60 tracking-widest">3D · BLUE & BLACK MARBLE</span>
+                        </h1>
+                        <p class="text-sm text-zinc-400 mt-1">Drag to orbit · scroll to zoom · daylight follows real UTC · city lights bloom as people click</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="autorotate-btn" class="btn-ghost px-3 py-2 text-xs font-medium rounded-xl flex items-center gap-2">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9"/><path d="M3 12a9 9 0 0 1 9-9"/><path d="M3 12a9 9 0 0 0 9 9"/><path d="M21 12a9 9 0 0 1-9 9"/></svg>
+                            <span id="autorotate-text">Auto-orbit</span>
+                        </button>
+                        <button id="reset-btn" class="btn-ghost px-3 py-2 text-xs font-medium rounded-xl flex items-center gap-1.5" title="Reset demo state">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+                            <span>Reset</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="globe-shell" style="height: clamp(560px, 72vh, 820px);">
+                    <canvas id="globe-canvas"></canvas>
+
+                    <!-- HUD overlays -->
+                    <div class="absolute top-4 left-4 hud-card px-3 py-2 rounded-2xl text-xs flex items-center gap-2 z-[5]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="text-zinc-300">Live density</span>
+                        <span class="text-zinc-700">·</span>
+                        <span class="text-zinc-400 mono tabular" id="density-readout">— lit</span>
+                    </div>
+
+                    <div class="absolute top-4 right-4 hud-card px-3 py-2 rounded-2xl text-xs z-[5] min-w-[200px]">
+                        <div class="flex items-center justify-between gap-3 mb-1">
+                            <span class="section-label" style="font-size:10px">DAYLIGHT</span>
+                            <span class="text-sky-300 mono tabular" id="sun-coords">—</span>
+                        </div>
+                        <div class="h-[2px] rounded-full overflow-hidden" style="background:linear-gradient(90deg,#020617 0%,#334155 28%,#e0f2fe 50%,#334155 72%,#020617 100%)">
+                            <div class="bg-sky-300 h-full" style="width:0%" id="sun-progress-bar"></div>
+                        </div>
+                        <div class="flex items-center justify-between mt-1.5 text-[10px] text-zinc-500">
+                            <span>00:00 UTC</span><span>12:00</span><span>23:59</span>
+                        </div>
+                    </div>
+
+                    <div class="absolute bottom-4 left-4 hud-card px-3 py-2 rounded-2xl text-[11px] z-[5] flex items-center gap-3">
+                        <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-yellow-200" style="box-shadow:0 0 6px #fde047"></span><span class="text-zinc-300">City lights</span></div>
+                        <div class="text-zinc-700">·</div>
+                        <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-300" style="box-shadow:0 0 8px rgba(125,211,252,.7)"></span><span class="text-zinc-300">Daylight</span></div>
+                        <div class="text-zinc-700">·</div>
+                        <div class="flex items-center gap-1.5"><span class="w-3 h-2 rounded" style="background:linear-gradient(90deg,#1e293b,#fb923c 50%,#1e293b)"></span><span class="text-zinc-300">Terminator</span></div>
+                    </div>
+
+                    <div class="absolute bottom-4 right-4 hud-card px-3 py-1.5 rounded-2xl text-[10px] z-[5] text-zinc-400">
+                        <span>drag · scroll · click country</span>
+                    </div>
+
+                    <!-- Loader -->
+                    <div id="globe-loader" class="globe-loader">
+                        <div class="flex flex-col items-center gap-3">
+                            <div class="loader-ring"></div>
+                            <div class="text-[11px] mono tracking-widest text-zinc-400">RENDERING EARTH…</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-2.5 px-1 flex justify-between text-[11px] text-zinc-500">
+                    <div class="flex items-center gap-1.5">
+                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9 9l-7 .8 5.3 4.7L5.6 22 12 18l6.4 4-1.7-7.5L22 9.8 15 9z"/></svg>
+                        NASA Blue Marble (day) + Black Marble (night) · WebGL · custom shaders
+                    </div>
+                    <div>30K+ lights / country = full Earth-at-Night glow</div>
+                </div>
+            </section>
+
+            <!-- Sidebar -->
+            <aside class="lg:col-span-4 space-y-4">
+                <!-- User card -->
+                <div class="card p-5 card-hover">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="section-label">YOUR LOCATION</span>
+                        <span class="text-[10px] mono text-emerald-400 flex items-center gap-1" id="ip-status">
+                            <span class="w-1 h-1 rounded-full bg-emerald-400 animate-pulse"></span>DETECTING
+                        </span>
+                    </div>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="text-4xl flex-shrink-0" id="user-country-flag">🌐</span>
+                            <div class="min-w-0">
+                                <div class="font-semibold text-lg leading-tight truncate" id="user-country-name">Locating…</div>
+                                <div class="text-xs text-zinc-400 truncate" id="user-city-name">via secure IP geolocation</div>
+                            </div>
+                        </div>
+                        <div class="text-right flex-shrink-0">
+                            <div class="text-[9px] mono tracking-widest text-zinc-500">NEXT LIGHT IN</div>
+                            <div class="mono tabular text-xl font-semibold text-amber-300" id="cooldown-timer">READY</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+                        <div class="bg-zinc-950/70 rounded-xl py-2 border border-zinc-800/70">
+                            <div class="mono tabular text-base font-semibold text-yellow-300" id="user-lights">0</div>
+                            <div class="text-[9px] mono tracking-wider text-zinc-500">YOUR LIGHTS</div>
+                        </div>
+                        <div class="bg-zinc-950/70 rounded-xl py-2 border border-zinc-800/70">
+                            <div class="mono tabular text-base font-semibold text-orange-300 flex items-center justify-center gap-1">
+                                <span class="streak-flame">🔥</span><span id="user-streak">0</span>
+                            </div>
+                            <div class="text-[9px] mono tracking-wider text-zinc-500">DAY STREAK</div>
+                        </div>
+                        <div class="bg-zinc-950/70 rounded-xl py-2 border border-zinc-800/70">
+                            <div class="mono tabular text-base font-semibold text-emerald-300" id="user-rank">—</div>
+                            <div class="text-[9px] mono tracking-wider text-zinc-500">YOUR RANK</div>
+                        </div>
+                    </div>
+
+                    <button id="light-btn" class="btn-primary mt-4 w-full py-3.5 rounded-2xl flex items-center justify-center gap-2 text-[15px]">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.5 7.5L22 11l-7.5 2.5L12 21l-2.5-7.5L2 11l7.5-2.5L12 1z"/></svg>
+                        <span>LIGHT UP MY COUNTRY</span>
+                    </button>
+                    <div class="text-center mt-2 text-[10px] text-zinc-500">1-hour cooldown · press <kbd class="px-1.5 py-0.5 mono rounded bg-zinc-900 border border-zinc-800 text-zinc-300">L</kbd> to ignite</div>
+                </div>
+
+                <!-- Leaderboard -->
+                <div class="card p-5 card-hover">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="section-label">TOP COUNTRIES</span>
+                        <button id="full-leaderboard-btn" class="text-[11px] text-amber-400 hover:text-amber-300 transition-colors">View all →</button>
+                    </div>
+                    <div id="leaderboard-list" class="space-y-1"></div>
+                </div>
+
+                <!-- Pulse stats -->
+                <div class="card p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="section-label">GLOBAL PULSE</span>
+                        <span class="text-[10px] mono text-zinc-500" id="pulse-time">— ago</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-zinc-950/70 rounded-xl p-3 border border-zinc-800/70">
+                            <div class="text-[10px] mono tracking-wider text-zinc-500">THIS HOUR</div>
+                            <div class="mono tabular text-2xl font-semibold text-amber-300 num-shift" id="hourly-lights">0</div>
+                        </div>
+                        <div class="bg-zinc-950/70 rounded-xl p-3 border border-zinc-800/70">
+                            <div class="text-[10px] mono tracking-wider text-zinc-500">ONLINE NOW</div>
+                            <div class="mono tabular text-2xl font-semibold text-sky-300 num-shift" id="online-users">0</div>
+                        </div>
+                    </div>
+                    <div class="mt-2.5 grid grid-cols-2 gap-2.5">
+                        <div class="bg-zinc-950/70 rounded-xl p-3 border border-zinc-800/70">
+                            <div class="text-[10px] mono tracking-wider text-zinc-500">NEW TODAY</div>
+                            <div class="mono tabular text-2xl font-semibold text-emerald-300 num-shift" id="new-countries">0</div>
+                        </div>
+                        <div class="bg-zinc-950/70 rounded-xl p-3 border border-zinc-800/70">
+                            <div class="text-[10px] mono tracking-wider text-zinc-500">CITIES LIT</div>
+                            <div class="mono tabular text-2xl font-semibold text-zinc-100 num-shift" id="cities-lit">0</div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- ============= FOOTER ============= -->
+    <footer class="border-t border-zinc-800/70 mt-6 py-6 max-w-screen-2xl mx-auto px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-zinc-500">
+            <div class="flex items-center gap-2">
+                <span class="logo-font font-semibold text-zinc-300">LUMINA</span>
+                <span class="text-zinc-700">·</span>
+                <span>NASA Blue Marble · Black Marble · WebGL custom shaders</span>
+            </div>
+            <div class="flex items-center gap-5">
+                <a href="#" class="hover:text-zinc-300 transition-colors">Privacy</a>
+                <a href="#" class="hover:text-zinc-300 transition-colors">How lights scale</a>
+                <a href="#" class="hover:text-zinc-300 transition-colors">API <span class="text-zinc-600">soon</span></a>
+                <span class="text-zinc-700">·</span>
+                <span>Made with care for a more connected planet</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ============= POST MESSAGE MODAL ============= -->
+    <div id="post-modal" class="hidden fixed inset-0 z-[2000] flex items-center justify-center p-4 modal-backdrop">
+        <div class="card max-w-md w-full p-6">
+            <div class="flex items-start justify-between mb-4">
+                <div>
+                    <div class="logo-font font-semibold text-xl">Send a message to the world</div>
+                    <div class="text-xs text-zinc-400 mt-0.5">It scrolls live for everyone watching the planet</div>
+                </div>
+                <button id="post-close-btn" class="text-zinc-500 hover:text-white text-xl leading-none">×</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] mono tracking-wider text-zinc-500 block mb-1.5">YOUR MESSAGE</label>
+                    <input id="msg-input" type="text" maxlength="80" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-3 text-sm outline-none transition-colors" placeholder="Just lit up my city at 3am ✨" />
+                    <div class="flex justify-end text-[10px] mono text-zinc-600 mt-1"><span id="msg-counter">0</span>/80</div>
+                </div>
+                <div>
+                    <label class="text-[10px] mono tracking-wider text-zinc-500 block mb-1.5">FROM</label>
+                    <select id="msg-country-select" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-3 text-sm outline-none"></select>
+                </div>
+                <button id="post-publish-btn" class="btn-primary w-full py-3 rounded-xl">PUBLISH TO THE GLOBE</button>
+                <div class="text-center text-[10px] text-zinc-500">Free · 5-min cooldown · Future: paid featured messages</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ════════════════════════════════════════════════════════════════════
+    //  LUMINA v3 · 3D Earth (Three.js) · NASA Blue + Black Marble
+    // ════════════════════════════════════════════════════════════════════
+
+    // ─── Country & city data ─────────────────────────────────────────────
+    const COUNTRIES = [
+        { code:'US', name:'United States',  flag:'🇺🇸', lat: 39.5, lng: -98.4, lights: 18420, cities:[
+            {name:'New York',     lat:40.7128, lng:-74.0060, tier:1},
+            {name:'Los Angeles',  lat:34.0522, lng:-118.2437, tier:1},
+            {name:'Chicago',      lat:41.8781, lng:-87.6298, tier:2},
+            {name:'Houston',      lat:29.7604, lng:-95.3698, tier:2},
+            {name:'Phoenix',      lat:33.4484, lng:-112.074, tier:2},
+            {name:'Miami',        lat:25.7617, lng:-80.1918, tier:2},
+            {name:'Dallas',       lat:32.7767, lng:-96.7970, tier:2},
+            {name:'Atlanta',      lat:33.7490, lng:-84.3880, tier:2},
+            {name:'Seattle',      lat:47.6062, lng:-122.3321, tier:2},
+            {name:'Boston',       lat:42.3601, lng:-71.0589, tier:2},
+            {name:'San Francisco',lat:37.7749, lng:-122.4194, tier:2},
+            {name:'Denver',       lat:39.7392, lng:-104.9903, tier:3},
+            {name:'Detroit',      lat:42.3314, lng:-83.0458, tier:3},
+            {name:'Minneapolis',  lat:44.9778, lng:-93.265,  tier:3},
+        ]},
+        { code:'CN', name:'China',          flag:'🇨🇳', lat:35.8, lng:104.2, lights:15780, cities:[
+            {name:'Beijing',  lat:39.9042, lng:116.4074, tier:1},
+            {name:'Shanghai', lat:31.2304, lng:121.4737, tier:1},
+            {name:'Guangzhou',lat:23.1291, lng:113.2644, tier:2},
+            {name:'Shenzhen', lat:22.5431, lng:114.0579, tier:2},
+            {name:'Chengdu',  lat:30.5728, lng:104.0668, tier:2},
+            {name:'Hangzhou', lat:30.2741, lng:120.1551, tier:2},
+            {name:'Wuhan',    lat:30.5928, lng:114.3055, tier:2},
+            {name:"Xi'an",    lat:34.3416, lng:108.9398, tier:3},
+            {name:'Chongqing',lat:29.4316, lng:106.9123, tier:2},
+            {name:'Tianjin',  lat:39.0842, lng:117.2010, tier:3},
+            {name:'Qingdao',  lat:36.0671, lng:120.3826, tier:3},
+        ]},
+        { code:'IN', name:'India',          flag:'🇮🇳', lat:22.6, lng:78.96, lights:12340, cities:[
+            {name:'Delhi',    lat:28.6139, lng:77.209,  tier:1},
+            {name:'Mumbai',   lat:19.0760, lng:72.8777, tier:1},
+            {name:'Bangalore',lat:12.9716, lng:77.5946, tier:2},
+            {name:'Hyderabad',lat:17.3850, lng:78.4867, tier:2},
+            {name:'Chennai',  lat:13.0827, lng:80.2707, tier:2},
+            {name:'Kolkata',  lat:22.5726, lng:88.3639, tier:2},
+            {name:'Pune',     lat:18.5204, lng:73.8567, tier:3},
+            {name:'Ahmedabad',lat:23.0225, lng:72.5714, tier:3},
+        ]},
+        { code:'JP', name:'Japan',          flag:'🇯🇵', lat:36.2, lng:138.25, lights:9870, cities:[
+            {name:'Tokyo',    lat:35.6762, lng:139.6503, tier:1},
+            {name:'Osaka',    lat:34.6937, lng:135.5023, tier:2},
+            {name:'Yokohama', lat:35.4437, lng:139.6380, tier:2},
+            {name:'Nagoya',   lat:35.1815, lng:136.9066, tier:2},
+            {name:'Sapporo',  lat:43.0618, lng:141.3545, tier:3},
+            {name:'Fukuoka',  lat:33.5904, lng:130.4017, tier:3},
+        ]},
+        { code:'BR', name:'Brazil',         flag:'🇧🇷', lat:-14.2, lng:-51.9, lights:8210, cities:[
+            {name:'São Paulo',     lat:-23.5505, lng:-46.6333, tier:1},
+            {name:'Rio de Janeiro',lat:-22.9068, lng:-43.1729, tier:2},
+            {name:'Brasília',      lat:-15.8267, lng:-47.9218, tier:3},
+            {name:'Salvador',      lat:-12.9714, lng:-38.5014, tier:3},
+            {name:'Belo Horizonte',lat:-19.9167, lng:-43.9345, tier:3},
+            {name:'Fortaleza',     lat:-3.7172,  lng:-38.5433, tier:3},
+        ]},
+        { code:'RU', name:'Russia',         flag:'🇷🇺', lat:60.0, lng:50.0, lights:7430, cities:[
+            {name:'Moscow',           lat:55.7558, lng:37.6173, tier:1},
+            {name:'Saint Petersburg', lat:59.9311, lng:30.3609, tier:2},
+            {name:'Novosibirsk',      lat:55.0084, lng:82.9357, tier:3},
+            {name:'Yekaterinburg',    lat:56.8389, lng:60.6057, tier:3},
+            {name:'Kazan',            lat:55.8304, lng:49.0661, tier:3},
+        ]},
+        { code:'DE', name:'Germany',        flag:'🇩🇪', lat:51.16, lng:10.45, lights:6890, cities:[
+            {name:'Berlin',    lat:52.5200, lng:13.4050, tier:2},
+            {name:'Munich',    lat:48.1351, lng:11.5820, tier:2},
+            {name:'Hamburg',   lat:53.5511, lng: 9.9937, tier:2},
+            {name:'Frankfurt', lat:50.1109, lng: 8.6821, tier:3},
+            {name:'Cologne',   lat:50.9375, lng: 6.9603, tier:3},
+        ]},
+        { code:'GB', name:'United Kingdom', flag:'🇬🇧', lat:54.0, lng:-2.5, lights:6240, cities:[
+            {name:'London',     lat:51.5074, lng:-0.1278, tier:1},
+            {name:'Manchester', lat:53.4808, lng:-2.2426, tier:3},
+            {name:'Birmingham', lat:52.4862, lng:-1.8904, tier:3},
+            {name:'Glasgow',    lat:55.8642, lng:-4.2518, tier:3},
+        ]},
+        { code:'FR', name:'France',         flag:'🇫🇷', lat:46.6, lng:2.2, lights:5980, cities:[
+            {name:'Paris',     lat:48.8566, lng: 2.3522, tier:1},
+            {name:'Marseille', lat:43.2965, lng: 5.3698, tier:3},
+            {name:'Lyon',      lat:45.7640, lng: 4.8357, tier:3},
+            {name:'Toulouse',  lat:43.6047, lng: 1.4442, tier:3},
+        ]},
+        { code:'KR', name:'South Korea',    flag:'🇰🇷', lat:36.5, lng:127.85, lights:5430, cities:[
+            {name:'Seoul',  lat:37.5665, lng:126.9780, tier:1},
+            {name:'Busan',  lat:35.1796, lng:129.0756, tier:3},
+            {name:'Incheon',lat:37.4563, lng:126.7052, tier:3},
+        ]},
+        { code:'ID', name:'Indonesia',      flag:'🇮🇩', lat:-2.5, lng:118.0, lights:4870, cities:[
+            {name:'Jakarta',  lat:-6.2088, lng:106.8456, tier:2},
+            {name:'Surabaya', lat:-7.2575, lng:112.7521, tier:3},
+            {name:'Bandung',  lat:-6.9175, lng:107.6191, tier:3},
+            {name:'Medan',    lat: 3.5952, lng: 98.6722, tier:3},
+        ]},
+        { code:'MX', name:'Mexico',         flag:'🇲🇽', lat:23.6, lng:-102.5, lights:4520, cities:[
+            {name:'Mexico City',  lat:19.4326, lng:-99.1332,  tier:1},
+            {name:'Guadalajara',  lat:20.6597, lng:-103.3496, tier:3},
+            {name:'Monterrey',    lat:25.6866, lng:-100.3161, tier:3},
+        ]},
+        { code:'TR', name:'Türkiye',        flag:'🇹🇷', lat:39.0, lng:35.0, lights:4180, cities:[
+            {name:'Istanbul', lat:41.0082, lng:28.9784, tier:2},
+            {name:'Ankara',   lat:39.9334, lng:32.8597, tier:3},
+            {name:'Izmir',    lat:38.4192, lng:27.1287, tier:3},
+        ]},
+        { code:'IT', name:'Italy',          flag:'🇮🇹', lat:42.8, lng:12.5, lights:4020, cities:[
+            {name:'Rome',  lat:41.9028, lng:12.4964, tier:2},
+            {name:'Milan', lat:45.4642, lng: 9.1900, tier:2},
+            {name:'Naples',lat:40.8518, lng:14.2681, tier:3},
+        ]},
+        { code:'ES', name:'Spain',          flag:'🇪🇸', lat:40.0, lng:-3.7, lights:3680, cities:[
+            {name:'Madrid',    lat:40.4168, lng:-3.7038, tier:2},
+            {name:'Barcelona', lat:41.3851, lng: 2.1734, tier:2},
+            {name:'Valencia',  lat:39.4699, lng:-0.3763, tier:3},
+        ]},
+        { code:'NG', name:'Nigeria',        flag:'🇳🇬', lat:9.08, lng:8.67, lights:3210, cities:[
+            {name:'Lagos', lat: 6.5244, lng:3.3792, tier:2},
+            {name:'Abuja', lat: 9.0765, lng:7.3986, tier:3},
+            {name:'Kano',  lat:12.0022, lng:8.5920, tier:3},
+        ]},
+        { code:'EG', name:'Egypt',          flag:'🇪🇬', lat:26.8, lng:30.8, lights:2940, cities:[
+            {name:'Cairo',     lat:30.0444, lng:31.2357, tier:2},
+            {name:'Alexandria',lat:31.2001, lng:29.9187, tier:3},
+        ]},
+        { code:'ZA', name:'South Africa',   flag:'🇿🇦', lat:-30.6, lng:22.9, lights:2710, cities:[
+            {name:'Johannesburg',lat:-26.2041, lng:28.0473, tier:2},
+            {name:'Cape Town',   lat:-33.9249, lng:18.4241, tier:3},
+            {name:'Durban',      lat:-29.8587, lng:31.0218, tier:3},
+        ]},
+        { code:'AU', name:'Australia',      flag:'🇦🇺', lat:-25.3, lng:133.8, lights:2580, cities:[
+            {name:'Sydney',    lat:-33.8688, lng:151.2093, tier:2},
+            {name:'Melbourne', lat:-37.8136, lng:144.9631, tier:2},
+            {name:'Brisbane',  lat:-27.4698, lng:153.0251, tier:3},
+            {name:'Perth',     lat:-31.9505, lng:115.8605, tier:3},
+        ]},
+        { code:'CA', name:'Canada',         flag:'🇨🇦', lat:56.1, lng:-106.3, lights:2410, cities:[
+            {name:'Toronto',  lat:43.6532, lng: -79.3832, tier:2},
+            {name:'Montreal', lat:45.5019, lng: -73.5674, tier:3},
+            {name:'Vancouver',lat:49.2827, lng:-123.1207, tier:3},
+            {name:'Calgary',  lat:51.0447, lng:-114.0719, tier:3},
+        ]},
+        { code:'AR', name:'Argentina',      flag:'🇦🇷', lat:-38.4, lng:-63.6, lights:2150, cities:[
+            {name:'Buenos Aires', lat:-34.6037, lng:-58.3816, tier:2},
+            {name:'Córdoba',      lat:-31.4201, lng:-64.1888, tier:3},
+        ]},
+        { code:'PH', name:'Philippines',    flag:'🇵🇭', lat:12.9, lng:121.8, lights:1980, cities:[
+            {name:'Manila', lat:14.5995, lng:120.9842, tier:2},
+            {name:'Cebu',   lat:10.3157, lng:123.8854, tier:3},
+        ]},
+        { code:'NL', name:'Netherlands',    flag:'🇳🇱', lat:52.1, lng:5.3, lights:1820, cities:[
+            {name:'Amsterdam', lat:52.3676, lng:4.9041, tier:3},
+            {name:'Rotterdam', lat:51.9244, lng:4.4777, tier:3},
+        ]},
+        { code:'TH', name:'Thailand',       flag:'🇹🇭', lat:15.9, lng:100.9, lights:1740, cities:[
+            {name:'Bangkok', lat:13.7563, lng:100.5018, tier:2},
+        ]},
+        { code:'AE', name:'UAE',            flag:'🇦🇪', lat:24.5, lng:54.4, lights:1650, cities:[
+            {name:'Dubai',     lat:25.2048, lng:55.2708, tier:2},
+            {name:'Abu Dhabi', lat:24.4539, lng:54.3773, tier:3},
+        ]},
+        { code:'SA', name:'Saudi Arabia',   flag:'🇸🇦', lat:23.9, lng:45.1, lights:1530, cities:[
+            {name:'Riyadh', lat:24.7136, lng:46.6753, tier:3},
+            {name:'Jeddah', lat:21.4858, lng:39.1925, tier:3},
+        ]},
+        { code:'PL', name:'Poland',         flag:'🇵🇱', lat:51.9, lng:19.1, lights:1480, cities:[
+            {name:'Warsaw',  lat:52.2297, lng:21.0122, tier:3},
+            {name:'Kraków',  lat:50.0647, lng:19.9450, tier:3},
+        ]},
+        { code:'SG', name:'Singapore',      flag:'🇸🇬', lat:1.35, lng:103.82, lights:1420, cities:[
+            {name:'Singapore', lat:1.3521, lng:103.8198, tier:2},
+        ]},
+        { code:'SE', name:'Sweden',         flag:'🇸🇪', lat:60.1, lng:18.6, lights:1280, cities:[
+            {name:'Stockholm',  lat:59.3293, lng:18.0686, tier:3},
+            {name:'Gothenburg', lat:57.7089, lng:11.9746, tier:3},
+        ]},
+        { code:'CH', name:'Switzerland',    flag:'🇨🇭', lat:46.8, lng:8.2, lights:1140, cities:[
+            {name:'Zurich', lat:47.3769, lng:8.5417, tier:3},
+            {name:'Geneva', lat:46.2044, lng:6.1432, tier:3},
+        ]},
+    ];
+
+    const SAMPLE_MESSAGES = [
+        { country:'🇯🇵', text:'3am in Tokyo and the city is still glowing with us', time:'just now' },
+        { country:'🇧🇷', text:'Rio lights up the night',                              time:'2m ago' },
+        { country:'🇮🇳', text:'Delhi joining the constellation ✨',                    time:'4m ago' },
+        { country:'🇳🇬', text:'Lagos is alive tonight',                                time:'7m ago' },
+        { country:'🇺🇸', text:'NYC never sleeps, neither do we',                       time:'11m ago' },
+        { country:'🇨🇳', text:'Shanghai adding 200 lights this minute',                time:'14m ago' },
+        { country:'🇫🇷', text:'Paris from the rooftops, beautiful',                    time:'18m ago' },
+        { country:'🇦🇺', text:'Sydney harbour lit ✨',                                 time:'23m ago' },
+    ];
+
+    const STORAGE_KEY = 'lumina.v3';
+    const COOLDOWN_MS = 60 * 60 * 1000;
+    const LIGHTS_FOR_FULL_GLOW = 30000;
+    const TEX = {
+        day:    'https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg',
+        night:  'https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg',
+        clouds: 'https://threejs.org/examples/textures/planets/earth_clouds_1024.png',
+        spec:   'https://threejs.org/examples/textures/planets/earth_specular_2048.jpg',
+    };
+
+    // ─── State ───────────────────────────────────────────────────────────
+    let userCountry = 'US';
+    let userLights = 0;
+    let userStreak = 0;
+    let lastLightTime = 0;
+    let totalLights = 0;
+    let hourlyLights = 142891;
+    let onlineUsers = 14820;
+    let messages = [...SAMPLE_MESSAGES];
+    let cooldownTimerId = null;
+
+    // Three.js
+    let scene, camera, renderer, controls;
+    let earthMesh, cloudMesh, atmosphereMesh, stars;
+    let earthMaterial;
+    let userLightsCanvas, userLightsCtx, userLightsTexture;
+    let pulseRings = []; // ephemeral surface pulses
+    let autoRotate = true;
+    let lastUserInteraction = 0;
+    const IDLE_BEFORE_AUTOROTATE = 6000; // ms
+
+    // Solar
+    function getSubsolarPoint(date = new Date()) {
+        const utcH = date.getUTCHours() + date.getUTCMinutes()/60 + date.getUTCSeconds()/3600;
+        const start = Date.UTC(date.getUTCFullYear(), 0, 0);
+        const dayOfYear = Math.floor((date.getTime() - start) / 86400000);
+        const fy = (2*Math.PI/365) * (dayOfYear - 1 + (utcH-12)/24);
+        const decl = (180/Math.PI) * (
+            0.006918 - 0.399912*Math.cos(fy) + 0.070257*Math.sin(fy)
+            - 0.006758*Math.cos(2*fy) + 0.000907*Math.sin(2*fy)
+            - 0.002697*Math.cos(3*fy) + 0.00148*Math.sin(3*fy)
+        );
+        const eqTime = 229.18 * (
+            0.000075 + 0.001868*Math.cos(fy) - 0.032077*Math.sin(fy)
+            - 0.014615*Math.cos(2*fy) - 0.040849*Math.sin(2*fy)
+        );
+        let lng = -(((utcH-12)*15) + (eqTime/4));
+        lng = ((lng+540) % 360) - 180;
+        return { lat: decl, lng, utcH };
+    }
+
+    // (lat,lng) -> 3D point on unit sphere with the same convention as
+    // an equirectangular Earth texture mapped to a Three.js SphereGeometry.
+    function latLngToVec3(lat, lng, radius = 1) {
+        const phi = (90 - lat) * Math.PI / 180;
+        const theta = (lng + 180) * Math.PI / 180;
+        return new THREE.Vector3(
+            -radius * Math.sin(phi) * Math.cos(theta),
+             radius * Math.cos(phi),
+             radius * Math.sin(phi) * Math.sin(theta)
+        );
+    }
+
+    // ─── User-lights texture (canvas, painted as countries glow up) ──────
+    function buildUserLightsTexture() {
+        userLightsCanvas = document.createElement('canvas');
+        userLightsCanvas.width = 2048;
+        userLightsCanvas.height = 1024;
+        userLightsCtx = userLightsCanvas.getContext('2d');
+        userLightsTexture = new THREE.CanvasTexture(userLightsCanvas);
+        userLightsTexture.colorSpace = THREE.SRGBColorSpace;
+        userLightsTexture.wrapS = THREE.RepeatWrapping;
+        userLightsTexture.minFilter = THREE.LinearFilter;
+        userLightsTexture.magFilter = THREE.LinearFilter;
+        repaintUserLights();
+    }
+
+    function repaintUserLights() {
+        const ctx = userLightsCtx;
+        const w = userLightsCanvas.width, h = userLightsCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+
+        for (const country of COUNTRIES) {
+            const fraction = Math.min(1, country.lights / LIGHTS_FOR_FULL_GLOW);
+            if (fraction <= 0.01) continue;
+
+            for (const city of country.cities) {
+                const u = ((city.lng + 180) % 360 + 360) % 360 / 360;
+                const v = (90 - city.lat) / 180;
+                const pxBase = u * w;
+                const py = v * h;
+                const tierMult = city.tier === 1 ? 1.0 : city.tier === 2 ? 0.7 : 0.45;
+                const intensity = Math.min(1, fraction * tierMult * 1.6);
+                const radius = (10 + intensity * 26) * (city.tier === 1 ? 1.55 : city.tier === 2 ? 1.15 : 0.9);
+
+                // Wrap-around: paint at -w, 0, +w to handle longitudinal seam
+                for (const offset of [-w, 0, w]) {
+                    const px = pxBase + offset;
+                    if (px < -radius || px > w + radius) continue;
+                    const grad = ctx.createRadialGradient(px, py, 0, px, py, radius);
+                    grad.addColorStop(0,    `rgba(255, 240, 180, ${intensity * 0.95})`);
+                    grad.addColorStop(0.45, `rgba(255, 200, 110, ${intensity * 0.45})`);
+                    grad.addColorStop(1,    'rgba(255, 180,  80, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(px, py, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        if (userLightsTexture) userLightsTexture.needsUpdate = true;
+
+        // HUD update
+        const lit = COUNTRIES.filter(c => c.lights > 800).length;
+        const cities = COUNTRIES.reduce((a,c) => {
+            const f = Math.min(1, c.lights / LIGHTS_FOR_FULL_GLOW);
+            return a + Math.round(c.cities.length * f);
+        }, 0);
+        const dEl = document.getElementById('density-readout');
+        if (dEl) dEl.textContent = `${cities.toLocaleString()} cities lit`;
+        const cEl = document.getElementById('cities-lit');
+        if (cEl) cEl.textContent = cities.toLocaleString();
+        const aEl = document.getElementById('active-countries');
+        if (aEl) aEl.textContent = lit.toLocaleString();
+    }
+
+    // ─── Globe shaders ───────────────────────────────────────────────────
+    const earthVert = /* glsl */`
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPosition;
+        void main() {
+            vUv = uv;
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPos.xyz;
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+    `;
+
+    const earthFrag = /* glsl */`
+        precision highp float;
+        uniform sampler2D uDay;
+        uniform sampler2D uNight;
+        uniform sampler2D uUserLights;
+        uniform sampler2D uSpecular;
+        uniform vec3 uSunDirection;     // unit vector in world space
+        uniform vec3 uCameraPosition;   // world space
+        uniform float uUserLightsBoost;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPosition;
+
+        void main() {
+            vec3 N = normalize(vWorldNormal);
+            vec3 L = normalize(uSunDirection);
+            float NdotL = dot(N, L);
+
+            // Smooth day/night blend across terminator
+            float dayMix = smoothstep(-0.18, 0.18, NdotL);
+
+            vec3 dayColor   = texture2D(uDay,   vUv).rgb;
+            vec3 nightCity  = texture2D(uNight, vUv).rgb;
+
+            // Subtle specular on oceans (day side)
+            vec3 V = normalize(uCameraPosition - vWorldPosition);
+            vec3 H = normalize(L + V);
+            float spec = pow(max(dot(N, H), 0.0), 28.0);
+            float oceanMask = 1.0 - texture2D(uSpecular, vUv).r;
+            dayColor += vec3(0.85, 0.92, 1.0) * spec * oceanMask * 0.55 * dayMix;
+
+            // Boost native NASA night lights a bit
+            nightCity *= 1.45;
+
+            // User-contributed lights bloom (only on the night side, additive)
+            vec3 userL = texture2D(uUserLights, vUv).rgb;
+            nightCity += userL * uUserLightsBoost * (1.0 - dayMix);
+
+            vec3 color = mix(nightCity, dayColor, dayMix);
+
+            // Warm terminator scattering (sunrise/sunset rim)
+            float terminator = exp(-pow(NdotL * 7.5, 2.0));
+            color += vec3(1.0, 0.45, 0.18) * terminator * 0.16;
+
+            // Slight day-side atmospheric brightening at grazing view
+            float grazing = 1.0 - max(dot(N, V), 0.0);
+            color += vec3(0.30, 0.55, 0.95) * pow(grazing, 4.0) * 0.18 * dayMix;
+
+            gl_FragColor = vec4(color, 1.0);
+        }
+    `;
+
+    const atmosphereVert = /* glsl */`
+        varying vec3 vNormalView;
+        varying vec3 vPositionView;
+        void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vPositionView = mv.xyz;
+            vNormalView = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mv;
+        }
+    `;
+    const atmosphereFrag = /* glsl */`
+        precision highp float;
+        varying vec3 vNormalView;
+        varying vec3 vPositionView;
+        uniform vec3 uColor;
+        uniform float uPower;
+        uniform float uStrength;
+        void main() {
+            vec3 V = normalize(-vPositionView);
+            float fres = 1.0 - max(dot(normalize(vNormalView), V), 0.0);
+            fres = pow(fres, uPower) * uStrength;
+            gl_FragColor = vec4(uColor, fres);
+        }
+    `;
+
+    // ─── Build globe ─────────────────────────────────────────────────────
+    function buildGlobe(textures) {
+        const radius = 1;
+
+        earthMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                uDay:        { value: textures.day },
+                uNight:      { value: textures.night },
+                uUserLights: { value: userLightsTexture },
+                uSpecular:   { value: textures.spec },
+                uSunDirection:    { value: new THREE.Vector3(1, 0, 0) },
+                uCameraPosition:  { value: new THREE.Vector3() },
+                uUserLightsBoost: { value: 1.6 },
+            },
+            vertexShader: earthVert,
+            fragmentShader: earthFrag,
+        });
+
+        const earthGeo = new THREE.SphereGeometry(radius, 96, 96);
+        earthMesh = new THREE.Mesh(earthGeo, earthMaterial);
+        scene.add(earthMesh);
+
+        // Cloud shell
+        const cloudGeo = new THREE.SphereGeometry(radius * 1.012, 80, 80);
+        const cloudMat = new THREE.MeshPhongMaterial({
+            map: textures.clouds,
+            transparent: true,
+            opacity: 0.55,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+        });
+        cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+        scene.add(cloudMesh);
+
+        // Atmosphere shell
+        const atmGeo = new THREE.SphereGeometry(radius * 1.06, 64, 64);
+        const atmMat = new THREE.ShaderMaterial({
+            uniforms: {
+                uColor:    { value: new THREE.Color(0x4cc4ff) },
+                uPower:    { value: 2.4 },
+                uStrength: { value: 1.45 },
+            },
+            vertexShader: atmosphereVert,
+            fragmentShader: atmosphereFrag,
+            blending: THREE.AdditiveBlending,
+            side: THREE.BackSide,
+            transparent: true,
+            depthWrite: false,
+        });
+        atmosphereMesh = new THREE.Mesh(atmGeo, atmMat);
+        scene.add(atmosphereMesh);
+    }
+
+    function buildStarfield() {
+        const count = 4500;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+            // Uniform on sphere
+            const u = Math.random(), v = Math.random();
+            const theta = u * 2 * Math.PI;
+            const phi = Math.acos(2 * v - 1);
+            const r = 28 + Math.random() * 6;
+            positions[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+            positions[i*3+1] = r * Math.cos(phi);
+            positions[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
+            const tint = 0.7 + Math.random() * 0.3;
+            const blueish = 0.85 + Math.random() * 0.15;
+            colors[i*3]   = tint;
+            colors[i*3+1] = tint;
+            colors[i*3+2] = tint * blueish;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const m = new THREE.PointsMaterial({
+            size: 0.06,
+            sizeAttenuation: true,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.95,
+            depthWrite: false,
+        });
+        stars = new THREE.Points(g, m);
+        scene.add(stars);
+    }
+
+    // ─── Initialize Three.js scene ───────────────────────────────────────
+    async function initThree() {
+        const canvas = document.getElementById('globe-canvas');
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        resizeRenderer();
+
+        scene = new THREE.Scene();
+
+        camera = new THREE.PerspectiveCamera(35, canvas.clientWidth / canvas.clientHeight, 0.01, 100);
+        camera.position.set(0, 0.4, 3.4);
+
+        controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.rotateSpeed = 0.55;
+        controls.zoomSpeed = 0.65;
+        controls.enablePan = false;
+        controls.minDistance = 1.35;
+        controls.maxDistance = 6;
+        controls.autoRotate = autoRotate;
+        controls.autoRotateSpeed = 0.45;
+        controls.addEventListener('start', () => { lastUserInteraction = performance.now(); controls.autoRotate = false; });
+        controls.addEventListener('change', () => { lastUserInteraction = performance.now(); });
+
+        // A weak fill light + ambient so phong oceans get something to reflect
+        scene.add(new THREE.AmbientLight(0xffffff, 0.05));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(5, 2, 4);
+        scene.add(dirLight);
+
+        // Build user-lights texture FIRST (used by earth shader)
+        buildUserLightsTexture();
+
+        // Stars + Earth
+        buildStarfield();
+
+        // Load textures (parallel)
+        const loader = new THREE.TextureLoader();
+        loader.crossOrigin = 'anonymous';
+        const loadAsync = (url) => new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
+        const [day, night, clouds, spec] = await Promise.all([
+            loadAsync(TEX.day),
+            loadAsync(TEX.night),
+            loadAsync(TEX.clouds),
+            loadAsync(TEX.spec),
+        ]);
+        [day, night, clouds, spec].forEach(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); });
+
+        buildGlobe({ day, night, clouds, spec });
+
+        // Hide loader
+        document.getElementById('globe-loader').classList.add('hidden');
+        setTimeout(() => document.getElementById('globe-loader').remove(), 800);
+
+        // Animation loop
+        const clock = new THREE.Clock();
+        renderer.setAnimationLoop(() => {
+            const dt = clock.getDelta();
+            tick(dt);
+        });
+
+        window.addEventListener('resize', resizeRenderer);
+
+        // Click globe = identify country, fly camera
+        canvas.addEventListener('pointerdown', onGlobePointer);
+    }
+
+    function resizeRenderer() {
+        if (!renderer) return;
+        const canvas = renderer.domElement;
+        const parent = canvas.parentElement;
+        const w = parent.clientWidth, h = parent.clientHeight;
+        renderer.setSize(w, h, false);
+        if (camera) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+        }
+    }
+
+    // ─── Per-frame ───────────────────────────────────────────────────────
+    function tick(dt) {
+        if (!renderer || !scene || !camera) return;
+
+        // Sun direction in world space
+        const sun = getSubsolarPoint();
+        const sunVec = latLngToVec3(sun.lat, sun.lng, 1).normalize();
+        if (earthMaterial) {
+            earthMaterial.uniforms.uSunDirection.value.copy(sunVec);
+            earthMaterial.uniforms.uCameraPosition.value.copy(camera.position);
+        }
+
+        // Auto-rotate idle resume
+        if (autoRotate && controls && performance.now() - lastUserInteraction > IDLE_BEFORE_AUTOROTATE) {
+            controls.autoRotate = true;
+        }
+
+        // Cloud rotation (slow)
+        if (cloudMesh) cloudMesh.rotation.y += dt * 0.012;
+
+        // Pulse rings on globe surface
+        updatePulseRings(dt);
+
+        controls.update();
+        renderer.render(scene, camera);
+
+        // HUD
+        updateSunHud(sun);
+    }
+
+    function updateSunHud(sun) {
+        const phase =
+            sun.utcH < 6  ? 'Night moving across Americas' :
+            sun.utcH < 12 ? 'Dawn moving westward' :
+            sun.utcH < 18 ? 'Night approaching Asia·Pacific' :
+                            'Night deepening over Pacific';
+        const ss = document.getElementById('sun-status'); if (ss) ss.textContent = phase;
+        const hh = String(Math.floor(sun.utcH)).padStart(2,'0');
+        const mm = String(Math.floor((sun.utcH * 60) % 60)).padStart(2,'0');
+        const su = document.getElementById('sun-utc'); if (su) su.textContent = `UTC ${hh}:${mm}`;
+        const sc = document.getElementById('sun-coords');
+        if (sc) {
+            const latStr = `${Math.abs(sun.lat).toFixed(1)}°${sun.lat >= 0 ? 'N' : 'S'}`;
+            const lngStr = `${Math.abs(sun.lng).toFixed(1)}°${sun.lng >= 0 ? 'E' : 'W'}`;
+            sc.textContent = `${latStr} ${lngStr}`;
+        }
+        const sb = document.getElementById('sun-progress-bar');
+        if (sb) sb.style.width = `${(sun.utcH / 24) * 100}%`;
+    }
+
+    // ─── Pulse rings (when a country is ignited) ─────────────────────────
+    function spawnPulseAt(lat, lng) {
+        const pos = latLngToVec3(lat, lng, 1.005);
+        // Build ring as small disc plane oriented to surface normal
+        const geom = new THREE.RingGeometry(0.005, 0.015, 48);
+        const mat = new THREE.MeshBasicMaterial({
+            color: 0xfde68a,
+            transparent: true,
+            opacity: 0.95,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+        });
+        const ring = new THREE.Mesh(geom, mat);
+        ring.position.copy(pos);
+        // Orient: normal to sphere surface
+        ring.lookAt(0, 0, 0);
+        ring.rotateX(Math.PI / 2); // ring plane perpendicular to normal? lookAt aligns -z to origin; ring sits in xy plane → fine
+        // Reset rotation: simpler, position + lookAt makes ring face origin; we want ring tangent to sphere, so:
+        ring.lookAt(pos.clone().multiplyScalar(2)); // face outward
+        ring.userData = { start: performance.now() };
+        scene.add(ring);
+        pulseRings.push(ring);
+    }
+
+    function updatePulseRings(dt) {
+        const now = performance.now();
+        for (let i = pulseRings.length - 1; i >= 0; i--) {
+            const r = pulseRings[i];
+            const t = (now - r.userData.start) / 1600;
+            if (t >= 1) {
+                scene.remove(r);
+                r.geometry.dispose();
+                r.material.dispose();
+                pulseRings.splice(i, 1);
+                continue;
+            }
+            const scale = 1 + t * 18;
+            r.scale.setScalar(scale);
+            r.material.opacity = (1 - t) * 0.85;
+        }
+    }
+
+    // ─── Camera fly-to (lerps camera position to face a lat/lng) ─────────
+    function flyToLatLng(lat, lng, distance = null) {
+        controls.autoRotate = false;
+        const dist = distance || Math.max(camera.position.length(), 1.6);
+        const target = latLngToVec3(lat, lng, dist).add(new THREE.Vector3(0, 0.05, 0));
+        const start = camera.position.clone();
+        const t0 = performance.now();
+        const dur = 1300;
+        function step() {
+            const t = Math.min(1, (performance.now() - t0) / dur);
+            const e = 0.5 - 0.5 * Math.cos(t * Math.PI); // ease-in-out
+            camera.position.lerpVectors(start, target, e);
+            camera.lookAt(0, 0, 0);
+            controls.update();
+            if (t < 1) requestAnimationFrame(step);
+        }
+        step();
+    }
+
+    function flyToCountry(code) {
+        const c = COUNTRIES.find(x => x.code === code);
+        if (c) flyToLatLng(c.lat, c.lng);
+    }
+
+    // ─── Click globe -> nearest country ──────────────────────────────────
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    let pointerStart = null;
+    function onGlobePointer(e) {
+        pointerStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+        const canvas = renderer.domElement;
+        const upHandler = (ev) => {
+            canvas.removeEventListener('pointerup', upHandler);
+            if (!pointerStart) return;
+            const dx = ev.clientX - pointerStart.x;
+            const dy = ev.clientY - pointerStart.y;
+            const dist = Math.hypot(dx, dy);
+            const dt = performance.now() - pointerStart.t;
+            pointerStart = null;
+            // Treat as click only if not a drag
+            if (dist > 6 || dt > 300) return;
+
+            const rect = canvas.getBoundingClientRect();
+            ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+            ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(ndc, camera);
+            const hits = raycaster.intersectObject(earthMesh);
+            if (!hits.length) return;
+            // Convert hit point to lat/lng (account for earth rotation if any)
+            const local = earthMesh.worldToLocal(hits[0].point.clone());
+            const r = local.length();
+            const lat = 90 - (Math.acos(local.y / r) * 180 / Math.PI);
+            // longitude: based on our latLngToVec3 convention
+            // x = -sin(phi)*cos(theta),  z = sin(phi)*sin(theta)
+            // theta = atan2(z, -x)
+            const theta = Math.atan2(local.z, -local.x);
+            const lng = (theta * 180 / Math.PI) - 180;
+            const normLng = ((lng + 540) % 360) - 180;
+            const nearest = findNearestCountry(lat, normLng);
+            if (nearest) flyToCountry(nearest.code);
+        };
+        canvas.addEventListener('pointerup', upHandler);
+    }
+
+    function findNearestCountry(lat, lng) {
+        let best = null, bestD = Infinity;
+        for (const c of COUNTRIES) {
+            const dLat = c.lat - lat;
+            const dLng = ((c.lng - lng + 540) % 360) - 180;
+            const d = dLat*dLat + dLng*dLng;
+            if (d < bestD) { bestD = d; best = c; }
+        }
+        return best;
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //  UI / Domain logic (preserved from v2 with minor cleanups)
+    // ════════════════════════════════════════════════════════════════════
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const s = JSON.parse(raw);
+            userLights = s.userLights || 0;
+            userStreak = s.userStreak || 0;
+            lastLightTime = s.lastLightTime || 0;
+        } catch (_) {}
+    }
+    function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ userLights, userStreak, lastLightTime })); } catch (_) {}
+    }
+
+    async function detectUserCountry() {
+        const flagEl = document.getElementById('user-country-flag');
+        const nameEl = document.getElementById('user-country-name');
+        const cityEl = document.getElementById('user-city-name');
+        const statusEl = document.getElementById('ip-status');
+
+        const apply = (known, data) => {
+            userCountry = known.code;
+            flagEl.textContent = known.flag;
+            nameEl.textContent = known.name;
+            cityEl.textContent = data && data.city ? `${data.city}${data.region ? ', ' + data.region : ''}` : 'detected via IP';
+            statusEl.innerHTML = `<span class="w-1 h-1 rounded-full bg-emerald-400"></span>LIVE · ${known.code}`;
+            setTimeout(() => flyToCountry(known.code), 700);
+        };
+
+        try {
+            const res = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+            if (!res.ok) throw new Error('ipapi failed');
+            const data = await res.json();
+            const known = COUNTRIES.find(c => c.code === data.country_code);
+            if (known) return apply(known, data);
+            const lat = parseFloat(data.latitude), lng = parseFloat(data.longitude);
+            const nearest = isFinite(lat) && isFinite(lng) ? findNearestCountry(lat, lng) : COUNTRIES[0];
+            apply(nearest, data);
+            statusEl.innerHTML = `<span class="w-1 h-1 rounded-full bg-amber-400"></span>NEAREST · ${nearest.code}`;
+        } catch (e) {
+            try {
+                const res = await fetch('https://ipwho.is/');
+                const data = await res.json();
+                const known = COUNTRIES.find(c => c.code === data.country_code);
+                if (known) return apply(known, data);
+            } catch (_) {}
+            const fb = COUNTRIES[0];
+            userCountry = fb.code;
+            flagEl.textContent = fb.flag;
+            nameEl.textContent = fb.name;
+            cityEl.textContent = 'IP detection unavailable · default';
+            statusEl.innerHTML = `<span class="w-1 h-1 rounded-full bg-zinc-500"></span>DEFAULT`;
+        }
+        renderLeaderboard();
+        updateUserStats();
+    }
+
+    function lightUpCountry() {
+        const country = COUNTRIES.find(c => c.code === userCountry);
+        if (!country) return;
+        const now = Date.now();
+        const remaining = COOLDOWN_MS - (now - lastLightTime);
+        if (remaining > 0) { showToast(`On cooldown · ${formatCooldown(remaining)} remaining`, 'info'); return; }
+
+        // Streak
+        const today = new Date(now); today.setHours(0,0,0,0);
+        const last = new Date(lastLightTime); last.setHours(0,0,0,0);
+        const dayDelta = (today - last) / 86400000;
+        if (lastLightTime === 0) userStreak = 1;
+        else if (dayDelta === 1) userStreak += 1;
+        else if (dayDelta > 1) userStreak = 1;
+
+        const gain = 4 + Math.floor(Math.random() * 3); // 4-6
+        country.lights += gain;
+        userLights += 1;
+        totalLights += gain;
+        hourlyLights += gain;
+        lastLightTime = now;
+        saveState();
+
+        // Visual feedback: pulse on the city + globe gentle pulse
+        const city = country.cities[Math.floor(Math.random() * country.cities.length)];
+        spawnPulseAt(city.lat, city.lng);
+        confetti({
+            particleCount: 70, spread: 60, startVelocity: 35, scalar: 0.85,
+            origin: { y: 0.62 }, colors: ['#fde047','#fbbf24','#fef3c7','#f59e0b']
+        });
+
+        showToast(`✨ ${country.name} +${gain} lights · ${city.name} brightened`, 'success');
+        repaintUserLights();
+        updateAllStats();
+        renderLeaderboard();
+        startCooldownTimer();
+
+        if (Math.random() > 0.6) {
+            const pool = ['Lighting up my city tonight','Just turned on another light ✨','My city is glowing brighter now','Proud to be part of the night map'];
+            setTimeout(() => addNewMessage(country.code, pool[Math.floor(Math.random()*pool.length)]), 900);
+        }
+    }
+
+    function formatCooldown(ms) {
+        const total = Math.ceil(ms / 1000);
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function startCooldownTimer() {
+        const btn = document.getElementById('light-btn');
+        const timerEl = document.getElementById('cooldown-timer');
+        if (cooldownTimerId) clearInterval(cooldownTimerId);
+        const tick = () => {
+            const remaining = COOLDOWN_MS - (Date.now() - lastLightTime);
+            if (remaining <= 0) {
+                btn.disabled = false;
+                btn.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.5 7.5L22 11l-7.5 2.5L12 21l-2.5-7.5L2 11l7.5-2.5L12 1z"/></svg><span>LIGHT UP MY COUNTRY</span>`;
+                timerEl.textContent = 'READY';
+                timerEl.classList.add('text-emerald-300');
+                timerEl.classList.remove('text-amber-300');
+                clearInterval(cooldownTimerId); cooldownTimerId = null;
+                return;
+            }
+            btn.disabled = true;
+            btn.innerHTML = `<svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" opacity="0.3"/><path d="M21 12a9 9 0 0 0-9-9"/></svg><span>COOLDOWN · ${formatCooldown(remaining)}</span>`;
+            timerEl.textContent = formatCooldown(remaining);
+            timerEl.classList.remove('text-emerald-300');
+            timerEl.classList.add('text-amber-300');
+        };
+        tick();
+        cooldownTimerId = setInterval(tick, 1000);
+    }
+
+    function flashNumber(el) { if (!el) return; el.classList.add('num-flash'); setTimeout(() => el.classList.remove('num-flash'), 600); }
+
+    function updateUserStats() {
+        document.getElementById('user-lights').textContent = userLights.toLocaleString();
+        document.getElementById('user-streak').textContent = userStreak.toLocaleString();
+        const sorted = [...COUNTRIES].sort((a,b) => b.lights - a.lights);
+        const idx = sorted.findIndex(c => c.code === userCountry);
+        document.getElementById('user-rank').textContent = idx >= 0 ? `#${idx + 1}` : '—';
+    }
+    function updateGlobalCounters() {
+        const el = document.getElementById('total-lights');
+        el.textContent = totalLights.toLocaleString();
+        flashNumber(el);
+        document.getElementById('hourly-lights').textContent = hourlyLights.toLocaleString();
+        document.getElementById('online-users').textContent = onlineUsers.toLocaleString();
+        document.getElementById('new-countries').textContent = COUNTRIES.filter(c => c.lights > 800 && c.lights < 4000).length.toLocaleString();
+        const p = document.getElementById('pulse-time'); if (p) p.textContent = 'just now';
+    }
+    function updateAllStats() { updateUserStats(); updateGlobalCounters(); }
+
+    function renderLeaderboard() {
+        const sorted = [...COUNTRIES].sort((a,b) => b.lights - a.lights);
+        const list = document.getElementById('leaderboard-list');
+        list.innerHTML = '';
+        sorted.slice(0, 8).forEach((country, idx) => {
+            const isUser = country.code === userCountry;
+            const rankClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : 'bg-zinc-800/50 text-zinc-400 border border-zinc-800';
+            const fraction = Math.min(1, country.lights / LIGHTS_FOR_FULL_GLOW);
+            const row = document.createElement('div');
+            row.className = `country-row flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer ${isUser ? 'is-user' : ''}`;
+            row.innerHTML = `
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[11px] mono font-semibold ${rankClass}">${idx+1}</span>
+                    <span class="text-xl flex-shrink-0">${country.flag}</span>
+                    <div class="min-w-0">
+                        <div class="font-medium text-sm truncate">${country.name}</div>
+                        <div class="text-[10px] text-zinc-500 mono tabular">${country.lights.toLocaleString()} lights · ${country.cities.length} cities</div>
+                    </div>
+                </div>
+                <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                    <div class="w-14 h-1 rounded-full bg-zinc-800 overflow-hidden">
+                        <div class="h-full" style="width:${(fraction*100).toFixed(0)}%; background: linear-gradient(90deg, #fde047, #f59e0b);"></div>
+                    </div>
+                    <div class="text-[10px] mono tabular text-zinc-500">${(fraction*100).toFixed(0)}% glow</div>
+                </div>`;
+            row.addEventListener('click', () => flyToCountry(country.code));
+            list.appendChild(row);
+        });
+    }
+
+    function showFullLeaderboard() {
+        const sorted = [...COUNTRIES].sort((a,b) => b.lights - a.lights);
+        const html = `
+            <div class="fixed inset-0 z-[2500] flex items-center justify-center p-4 modal-backdrop" data-close-on-backdrop>
+                <div class="card max-w-lg w-full max-h-[82vh] flex flex-col" data-stop>
+                    <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+                        <div>
+                            <div class="logo-font font-semibold text-xl">Global Leaderboard</div>
+                            <div class="text-xs text-zinc-500">Live · sorted by total lights ignited</div>
+                        </div>
+                        <button data-close class="text-zinc-500 hover:text-white text-2xl leading-none">×</button>
+                    </div>
+                    <div class="p-2 overflow-y-auto nice-scroll flex-1">
+                        ${sorted.map((c,i) => {
+                            const fraction = Math.min(1, c.lights / LIGHTS_FOR_FULL_GLOW);
+                            const rankClass = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : 'bg-zinc-800/50 text-zinc-400 border border-zinc-800';
+                            return `
+                            <div class="country-row flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer" data-fly="${c.code}">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg mono text-xs font-semibold ${rankClass}">${i+1}</span>
+                                    <span class="text-2xl">${c.flag}</span>
+                                    <div class="min-w-0">
+                                        <div class="font-medium truncate">${c.name}</div>
+                                        <div class="text-xs text-zinc-500 mono tabular">${c.lights.toLocaleString()} lights · ${c.cities.length} cities</div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                                    <div class="w-20 h-1 rounded-full bg-zinc-800 overflow-hidden">
+                                        <div class="h-full" style="width:${(fraction*100).toFixed(0)}%; background: linear-gradient(90deg, #fde047, #f59e0b);"></div>
+                                    </div>
+                                    <div class="text-[10px] mono tabular text-emerald-400">+${Math.floor(Math.random()*22)+5} this hour</div>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                    <div class="px-5 py-3 border-t border-zinc-800 text-xs text-center text-zinc-500">
+                        Full Earth-at-Night glow unlocks at <span class="text-amber-300">${LIGHTS_FOR_FULL_GLOW.toLocaleString()}</span> lights / country
+                    </div>
+                </div>
+            </div>`;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = html;
+        const root = wrap.firstElementChild;
+        document.body.appendChild(root);
+        root.addEventListener('click', (e) => {
+            const fly = e.target.closest('[data-fly]');
+            if (fly) { flyToCountry(fly.dataset.fly); root.remove(); return; }
+            if (e.target.closest('[data-close]')) root.remove();
+            else if (e.target === root && root.hasAttribute('data-close-on-backdrop')) root.remove();
+        });
+    }
+
+    function showHowItWorks() {
+        const html = `
+            <div class="fixed inset-0 z-[2500] flex items-center justify-center p-4 modal-backdrop" data-close-on-backdrop>
+                <div class="card max-w-md w-full p-6">
+                    <div class="flex justify-between mb-5">
+                        <div class="logo-font font-semibold text-2xl">How LUMINA works</div>
+                        <button data-close class="text-2xl text-zinc-500 hover:text-white">×</button>
+                    </div>
+                    <div class="space-y-4 text-sm">
+                        ${[
+                            ['Real 3D Earth','NASA Blue Marble (day) and Black Marble (night) textures wrapped on a WebGL globe with a custom shader that smoothly blends across the terminator.'],
+                            ['Lights bloom with the crowd','Each click brightens real city neighborhoods. As more people from a country click, that country lights up like Earth-at-Night seen from space.'],
+                            ['Real solar terminator','The day/night line follows your real UTC. Sunrise/sunset glow uses atmospheric scattering math.'],
+                            ['Privacy-first','Your IP is used only to detect country. Anonymous mode always works.']
+                        ].map((s,i) => `
+                            <div class="flex gap-4">
+                                <div class="mt-0.5 w-7 h-7 flex-shrink-0 rounded-full bg-amber-500/15 text-amber-300 flex items-center justify-center mono text-xs font-bold">${i+1}</div>
+                                <div>
+                                    <div class="font-semibold">${s[0]}</div>
+                                    <div class="text-xs text-zinc-400 mt-0.5 leading-relaxed">${s[1]}</div>
+                                </div>
+                            </div>`).join('')}
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-zinc-800 text-xs text-center text-zinc-500">
+                        Three.js · custom GLSL · Fresnel atmosphere · NOAA solar math
+                    </div>
+                </div>
+            </div>`;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = html;
+        const root = wrap.firstElementChild;
+        document.body.appendChild(root);
+        root.addEventListener('click', (e) => {
+            if (e.target.closest('[data-close]')) root.remove();
+            else if (e.target === root) root.remove();
+        });
+    }
+
+    // Marquee
+    function renderMarquee() {
+        const c = document.getElementById('marquee-content');
+        c.innerHTML = '';
+        const list = [...messages, ...messages];
+        list.forEach(m => {
+            const span = document.createElement('span');
+            span.className = 'flex-shrink-0 flex items-center gap-2 px-5';
+            span.innerHTML = `
+                <span class="text-base">${m.country}</span>
+                <span class="text-zinc-200">${m.text}</span>
+                <span class="text-zinc-600 text-xs mono">· ${m.time}</span>`;
+            c.appendChild(span);
+            const sep = document.createElement('span');
+            sep.className = 'text-zinc-700 px-1 flex-shrink-0';
+            sep.textContent = '⟡';
+            c.appendChild(sep);
+        });
+    }
+    function addNewMessage(code, text) {
+        const c = COUNTRIES.find(x => x.code === code);
+        if (!c) return;
+        messages.unshift({ country: c.flag, text, time: 'just now' });
+        if (messages.length > 14) messages.pop();
+        renderMarquee();
+    }
+
+    // Modals
+    function showPostModal() {
+        const modal = document.getElementById('post-modal');
+        const select = document.getElementById('msg-country-select');
+        select.innerHTML = '';
+        COUNTRIES.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.code; opt.textContent = `${c.flag} ${c.name}`;
+            if (c.code === userCountry) opt.selected = true;
+            select.appendChild(opt);
+        });
+        const input = document.getElementById('msg-input');
+        input.value = '';
+        document.getElementById('msg-counter').textContent = '0';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => input.focus(), 200);
+    }
+    function hidePostModal() {
+        const modal = document.getElementById('post-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    function postMessage() {
+        const input = document.getElementById('msg-input');
+        const select = document.getElementById('msg-country-select');
+        const text = input.value.trim();
+        if (!text) {
+            input.style.borderColor = '#ef4444';
+            setTimeout(() => input.style.borderColor = '', 900);
+            return;
+        }
+        addNewMessage(select.value, text);
+        hidePostModal();
+        showToast('Message published to the world 🌍', 'success');
+        const c = COUNTRIES.find(x => x.code === select.value);
+        if (c) {
+            c.lights += 8;
+            spawnPulseAt(c.cities[0].lat, c.cities[0].lng);
+            repaintUserLights();
+            renderLeaderboard();
+        }
+    }
+
+    // Toast
+    function showToast(msg, kind = 'success') {
+        const t = document.createElement('div');
+        const accent = kind === 'success' ? 'border-emerald-500/30' : kind === 'info' ? 'border-amber-500/30' : 'border-zinc-700';
+        t.className = `toast fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-2xl text-sm flex items-center gap-3 z-[3000] ${accent}`;
+        t.style.transform = 'translate(-50%, 14px)';
+        t.style.opacity = '0';
+        t.textContent = msg;
+        document.body.appendChild(t);
+        requestAnimationFrame(() => {
+            t.style.transition = 'all 280ms cubic-bezier(0.2,0.7,0.3,1)';
+            t.style.transform = 'translate(-50%, 0)';
+            t.style.opacity = '1';
+        });
+        setTimeout(() => {
+            t.style.transition = 'all 320ms cubic-bezier(0.4,0,1,1)';
+            t.style.opacity = '0';
+            t.style.transform = 'translate(-50%, 18px)';
+            setTimeout(() => t.remove(), 380);
+        }, 2700);
+    }
+
+    // Live activity sim
+    function tickLiveActivity() {
+        const weights = COUNTRIES.map((_, i) => Math.max(1.5, 18 - i * 0.6));
+        const total = weights.reduce((a,b) => a+b, 0);
+        let r = Math.random() * total;
+        let idx = 0;
+        for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r <= 0) { idx = i; break; } }
+        const c = COUNTRIES[idx];
+        const gain = 4 + Math.floor(Math.random() * 6);
+        c.lights += gain * 5; // bot activity bumps faster than a single user
+        totalLights += gain;
+        hourlyLights += gain;
+
+        if (Math.random() > 0.7) {
+            const pick = c.cities[Math.floor(Math.random() * c.cities.length)];
+            spawnPulseAt(pick.lat, pick.lng);
+        }
+        if (Math.random() > 0.85) {
+            const msgs = ['The lights are beautiful tonight','Just added our light to the map','Feels good to be part of something bigger','Family lighting up together','Constellation grows ✨'];
+            addNewMessage(c.code, msgs[Math.floor(Math.random()*msgs.length)]);
+        }
+        if (Math.random() > 0.5) renderLeaderboard();
+
+        onlineUsers = Math.max(11000, Math.min(19500, onlineUsers + Math.floor(Math.random()*60) - 22));
+
+        repaintUserLights();
+        updateGlobalCounters();
+    }
+
+    function resetAllLights() {
+        if (!confirm('Reset all lights to seeded demo state? Your local streak is kept.')) return;
+        COUNTRIES.forEach((c, i) => { c.lights = Math.max(800, Math.floor(18420 - i * 580 + Math.random()*600)); });
+        totalLights = COUNTRIES.reduce((a,c) => a + Math.floor(c.lights/6), 0);
+        hourlyLights = Math.floor(totalLights * 0.018);
+        repaintUserLights();
+        renderLeaderboard();
+        updateAllStats();
+        showToast('Lights reset to demo state', 'info');
+    }
+
+    function toggleAutoRotate() {
+        autoRotate = !autoRotate;
+        controls.autoRotate = autoRotate;
+        const t = document.getElementById('autorotate-text');
+        t.textContent = autoRotate ? 'Auto-orbit · on' : 'Auto-orbit';
+    }
+
+    // ─── Bootstrap ───────────────────────────────────────────────────────
+    async function bootstrap() {
+        loadState();
+
+        totalLights = COUNTRIES.reduce((a,c) => a + Math.floor(c.lights/6), 0) * 80;
+
+        renderMarquee();
+        renderLeaderboard();
+        updateGlobalCounters();
+        updateUserStats();
+
+        // Cooldown resume
+        if (lastLightTime && Date.now() - lastLightTime < COOLDOWN_MS) startCooldownTimer();
+        else {
+            const t = document.getElementById('cooldown-timer');
+            t.textContent = 'READY'; t.classList.add('text-emerald-300'); t.classList.remove('text-amber-300');
+        }
+
+        // Wire UI
+        document.getElementById('how-btn').addEventListener('click', showHowItWorks);
+        document.getElementById('post-btn').addEventListener('click', showPostModal);
+        document.getElementById('post-close-btn').addEventListener('click', hidePostModal);
+        document.getElementById('post-publish-btn').addEventListener('click', postMessage);
+        document.getElementById('light-btn').addEventListener('click', lightUpCountry);
+        document.getElementById('reset-btn').addEventListener('click', resetAllLights);
+        document.getElementById('full-leaderboard-btn').addEventListener('click', showFullLeaderboard);
+        document.getElementById('autorotate-btn').addEventListener('click', toggleAutoRotate);
+        document.getElementById('post-modal').addEventListener('click', (e) => { if (e.target.id === 'post-modal') hidePostModal(); });
+        document.getElementById('msg-input').addEventListener('input', (e) => { document.getElementById('msg-counter').textContent = e.target.value.length; });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+            if (e.key.toLowerCase() === 'l') {
+                if (!document.getElementById('light-btn').disabled) lightUpCountry();
+            } else if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-backdrop').forEach(m => m.remove());
+                hidePostModal();
+            }
+        });
+
+        // Three.js
+        try {
+            await initThree();
+        } catch (e) {
+            console.error('[LUMINA] Globe init failed:', e);
+            const loader = document.getElementById('globe-loader');
+            if (loader) loader.innerHTML = `<div class="text-center text-zinc-300 max-w-sm px-6"><div class="text-amber-300 mono text-xs tracking-widest mb-2">RENDER ERROR</div><div>Could not initialize WebGL or load Earth textures. Check your browser support and network, then refresh.</div></div>`;
+            return;
+        }
+
+        // IP detection (fires camera fly-to)
+        setTimeout(detectUserCountry, 400);
+
+        // Live ticker
+        setInterval(tickLiveActivity, 6800);
+
+        setTimeout(() => showToast('Welcome to LUMINA · click LIGHT UP to add your light', 'success'), 1400);
+        console.log('%cLUMINA v3 · 3D Earth ready', 'color:#fbbf24');
+    }
+
+    // Start once DOM is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+    } else {
+        bootstrap();
+    }
+    </script>
+</body>
+</html>
