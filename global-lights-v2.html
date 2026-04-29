@@ -262,7 +262,7 @@
                     <div>
                         <h1 class="logo-font text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-3">
                             Earth · live
-                            <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 border border-emerald-800/60 tracking-widest">3D · BLUE & BLACK MARBLE</span>
+                            <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 border border-emerald-800/60 tracking-widest">3D · 8K MARBLE</span>
                         </h1>
                         <p class="text-sm text-zinc-400 mt-1">Drag to orbit · scroll to zoom · daylight follows real UTC · city lights bloom as people click</p>
                     </div>
@@ -326,7 +326,7 @@
                 <div class="mt-2.5 px-1 flex justify-between text-[11px] text-zinc-500">
                     <div class="flex items-center gap-1.5">
                         <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9 9l-7 .8 5.3 4.7L5.6 22 12 18l6.4 4-1.7-7.5L22 9.8 15 9z"/></svg>
-                        NASA Blue Marble (day) + Black Marble (night) · WebGL · custom shaders
+                        8K NASA Blue Marble + Earth at Night · live EUMETSAT clouds · WebGL shaders
                     </div>
                     <div>30K+ lights / country = full Earth-at-Night glow</div>
                 </div>
@@ -426,7 +426,7 @@
             <div class="flex items-center gap-2">
                 <span class="logo-font font-semibold text-zinc-300">LUMINA</span>
                 <span class="text-zinc-700">·</span>
-                <span>NASA Blue Marble · Black Marble · WebGL custom shaders</span>
+                <span>NASA Blue Marble · Earth at Night · EUMETSAT live clouds · WebGL custom shaders</span>
             </div>
             <div class="flex items-center gap-5">
                 <a href="#" class="hover:text-zinc-300 transition-colors">Privacy</a>
@@ -666,11 +666,15 @@
     const STORAGE_KEY = 'lumina.v3';
     const COOLDOWN_MS = 60 * 60 * 1000;
     const LIGHTS_FOR_FULL_GLOW = 30000;
+    const EARTH_TEXTURE_RESOLUTION = '8192x4096';
+    const TEX_BASE = `https://clouds.matteason.co.uk/images/${EARTH_TEXTURE_RESOLUTION}`;
+    const MAX_RENDER_PIXEL_RATIO = 3;
+    const USER_LIGHTS_TEXTURE_SIZE = { width: 8192, height: 4096 };
     const TEX = {
-        day:    'https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg',
-        night:  'https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg',
-        clouds: 'https://threejs.org/examples/textures/planets/earth_clouds_1024.png',
-        spec:   'https://threejs.org/examples/textures/planets/earth_specular_2048.jpg',
+        day:    `${TEX_BASE}/earth.jpg`,
+        night:  `${TEX_BASE}/earth-night.jpg`,
+        clouds: `${TEX_BASE}/clouds-alpha.png`,
+        spec:   `${TEX_BASE}/specular.jpg`,
     };
 
     // ─── State ───────────────────────────────────────────────────────────
@@ -686,6 +690,7 @@
 
     // Three.js
     let scene, camera, renderer, controls;
+    let sunLight;
     let earthMesh, cloudMesh, atmosphereMesh, stars;
     let earthMaterial;
     let userLightsCanvas, userLightsCtx, userLightsTexture;
@@ -729,8 +734,10 @@
     // ─── User-lights texture (canvas, painted as countries glow up) ──────
     function buildUserLightsTexture() {
         userLightsCanvas = document.createElement('canvas');
-        userLightsCanvas.width = 2048;
-        userLightsCanvas.height = 1024;
+        const maxTextureSize = renderer ? renderer.capabilities.maxTextureSize : USER_LIGHTS_TEXTURE_SIZE.width;
+        const textureScale = maxTextureSize >= USER_LIGHTS_TEXTURE_SIZE.width ? 1 : 0.5;
+        userLightsCanvas.width = USER_LIGHTS_TEXTURE_SIZE.width * textureScale;
+        userLightsCanvas.height = USER_LIGHTS_TEXTURE_SIZE.height * textureScale;
         userLightsCtx = userLightsCanvas.getContext('2d');
         userLightsTexture = new THREE.CanvasTexture(userLightsCanvas);
         userLightsTexture.colorSpace = THREE.SRGBColorSpace;
@@ -756,20 +763,40 @@
                 const pxBase = u * w;
                 const py = v * h;
                 const tierMult = city.tier === 1 ? 1.0 : city.tier === 2 ? 0.7 : 0.45;
-                const intensity = Math.min(1, fraction * tierMult * 1.6);
-                const radius = (10 + intensity * 26) * (city.tier === 1 ? 1.55 : city.tier === 2 ? 1.15 : 0.9);
+                const intensity = Math.min(1, fraction * tierMult * 1.85);
+                const textureScale = w / 4096;
+                const tierSize = city.tier === 1 ? 1.55 : city.tier === 2 ? 1.12 : 0.82;
+                const haloRadius = (18 + intensity * 44) * tierSize * textureScale;
+                const midRadius = haloRadius * 0.42;
+                const coreRadius = Math.max(1.6 * textureScale, haloRadius * 0.085);
 
                 // Wrap-around: paint at -w, 0, +w to handle longitudinal seam
                 for (const offset of [-w, 0, w]) {
                     const px = pxBase + offset;
-                    if (px < -radius || px > w + radius) continue;
-                    const grad = ctx.createRadialGradient(px, py, 0, px, py, radius);
-                    grad.addColorStop(0,    `rgba(255, 240, 180, ${intensity * 0.95})`);
-                    grad.addColorStop(0.45, `rgba(255, 200, 110, ${intensity * 0.45})`);
-                    grad.addColorStop(1,    'rgba(255, 180,  80, 0)');
-                    ctx.fillStyle = grad;
+                    if (px < -haloRadius || px > w + haloRadius) continue;
+
+                    const halo = ctx.createRadialGradient(px, py, 0, px, py, haloRadius);
+                    halo.addColorStop(0.0,  `rgba(255, 250, 220, ${intensity * 0.58})`);
+                    halo.addColorStop(0.22, `rgba(255, 210, 105, ${intensity * 0.50})`);
+                    halo.addColorStop(0.62, `rgba(255, 145,  45, ${intensity * 0.18})`);
+                    halo.addColorStop(1.0,  'rgba(255, 120,  30, 0)');
+                    ctx.fillStyle = halo;
                     ctx.beginPath();
-                    ctx.arc(px, py, radius, 0, Math.PI * 2);
+                    ctx.arc(px, py, haloRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const mid = ctx.createRadialGradient(px, py, 0, px, py, midRadius);
+                    mid.addColorStop(0.0,  `rgba(255, 255, 235, ${intensity})`);
+                    mid.addColorStop(0.38, `rgba(255, 225, 135, ${intensity * 0.82})`);
+                    mid.addColorStop(1.0,  'rgba(255, 185,  75, 0)');
+                    ctx.fillStyle = mid;
+                    ctx.beginPath();
+                    ctx.arc(px, py, midRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = `rgba(255, 255, 245, ${Math.min(1, intensity * 1.15)})`;
+                    ctx.beginPath();
+                    ctx.arc(px, py, coreRadius, 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
@@ -823,35 +850,43 @@
             vec3 L = normalize(uSunDirection);
             float NdotL = dot(N, L);
 
-            // Smooth day/night blend across terminator
-            float dayMix = smoothstep(-0.18, 0.18, NdotL);
+            // Smooth day/night blend across terminator, with a wider twilight band
+            // so continents stay readable instead of falling into a hard black edge.
+            float dayMix = smoothstep(-0.16, 0.26, NdotL);
 
             vec3 dayColor   = texture2D(uDay,   vUv).rgb;
             vec3 nightCity  = texture2D(uNight, vUv).rgb;
 
-            // Subtle specular on oceans (day side)
+            float dayIntensity = 0.34 + 0.96 * smoothstep(-0.08, 0.92, NdotL);
+            dayColor *= dayIntensity;
+            dayColor += vec3(0.035, 0.055, 0.085) * (1.0 - dayMix);
+
+            // Crisp specular on oceans (day side)
             vec3 V = normalize(uCameraPosition - vWorldPosition);
             vec3 H = normalize(L + V);
-            float spec = pow(max(dot(N, H), 0.0), 28.0);
-            float oceanMask = 1.0 - texture2D(uSpecular, vUv).r;
-            dayColor += vec3(0.85, 0.92, 1.0) * spec * oceanMask * 0.55 * dayMix;
+            float spec = pow(max(dot(N, H), 0.0), 48.0);
+            float oceanMask = texture2D(uSpecular, vUv).r;
+            dayColor += vec3(0.85, 0.94, 1.0) * spec * oceanMask * 0.82 * dayMix;
 
-            // Boost native NASA night lights a bit
-            nightCity *= 1.45;
+            // Boost native Earth-at-Night detail without washing out oceans.
+            nightCity = pow(nightCity * 1.85, vec3(0.86));
 
             // User-contributed lights bloom (only on the night side, additive)
             vec3 userL = texture2D(uUserLights, vUv).rgb;
+            float userLum = max(max(userL.r, userL.g), userL.b);
             nightCity += userL * uUserLightsBoost * (1.0 - dayMix);
+            nightCity += vec3(1.0, 0.74, 0.34) * pow(userLum, 1.8) * 1.25 * (1.0 - dayMix);
+            nightCity += vec3(0.012, 0.020, 0.038);
 
             vec3 color = mix(nightCity, dayColor, dayMix);
 
             // Warm terminator scattering (sunrise/sunset rim)
-            float terminator = exp(-pow(NdotL * 7.5, 2.0));
-            color += vec3(1.0, 0.45, 0.18) * terminator * 0.16;
+            float terminator = exp(-pow(NdotL * 6.0, 2.0));
+            color += vec3(1.0, 0.48, 0.20) * terminator * 0.22;
 
             // Slight day-side atmospheric brightening at grazing view
             float grazing = 1.0 - max(dot(N, V), 0.0);
-            color += vec3(0.30, 0.55, 0.95) * pow(grazing, 4.0) * 0.18 * dayMix;
+            color += vec3(0.28, 0.58, 1.0) * pow(grazing, 3.6) * 0.24 * (0.35 + dayMix);
 
             gl_FragColor = vec4(color, 1.0);
         }
@@ -894,35 +929,37 @@
                 uSpecular:   { value: textures.spec },
                 uSunDirection:    { value: new THREE.Vector3(1, 0, 0) },
                 uCameraPosition:  { value: new THREE.Vector3() },
-                uUserLightsBoost: { value: 1.6 },
+                uUserLightsBoost: { value: 2.15 },
             },
             vertexShader: earthVert,
             fragmentShader: earthFrag,
         });
 
-        const earthGeo = new THREE.SphereGeometry(radius, 96, 96);
+        const earthGeo = new THREE.SphereGeometry(radius, 160, 160);
         earthMesh = new THREE.Mesh(earthGeo, earthMaterial);
         scene.add(earthMesh);
 
         // Cloud shell
-        const cloudGeo = new THREE.SphereGeometry(radius * 1.012, 80, 80);
-        const cloudMat = new THREE.MeshPhongMaterial({
+        const cloudGeo = new THREE.SphereGeometry(radius * 1.014, 128, 128);
+        const cloudMat = new THREE.MeshStandardMaterial({
             map: textures.clouds,
             transparent: true,
-            opacity: 0.55,
+            opacity: 0.34,
             depthWrite: false,
-            blending: THREE.AdditiveBlending,
+            roughness: 0.95,
+            metalness: 0.0,
+            blending: THREE.NormalBlending,
         });
         cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
         scene.add(cloudMesh);
 
         // Atmosphere shell
-        const atmGeo = new THREE.SphereGeometry(radius * 1.06, 64, 64);
+        const atmGeo = new THREE.SphereGeometry(radius * 1.075, 96, 96);
         const atmMat = new THREE.ShaderMaterial({
             uniforms: {
-                uColor:    { value: new THREE.Color(0x4cc4ff) },
-                uPower:    { value: 2.4 },
-                uStrength: { value: 1.45 },
+                uColor:    { value: new THREE.Color(0x67d7ff) },
+                uPower:    { value: 2.65 },
+                uStrength: { value: 1.18 },
             },
             vertexShader: atmosphereVert,
             fragmentShader: atmosphereFrag,
@@ -973,10 +1010,10 @@
     async function initThree() {
         const canvas = document.getElementById('globe-canvas');
         renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_RENDER_PIXEL_RATIO));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.0;
+        renderer.toneMappingExposure = 1.12;
         resizeRenderer();
 
         scene = new THREE.Scene();
@@ -997,11 +1034,12 @@
         controls.addEventListener('start', () => { lastUserInteraction = performance.now(); controls.autoRotate = false; });
         controls.addEventListener('change', () => { lastUserInteraction = performance.now(); });
 
-        // A weak fill light + ambient so phong oceans get something to reflect
-        scene.add(new THREE.AmbientLight(0xffffff, 0.05));
-        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-        dirLight.position.set(5, 2, 4);
-        scene.add(dirLight);
+        // Keep physical mesh lighting in sync with the shader's live solar vector.
+        scene.add(new THREE.HemisphereLight(0x88cfff, 0x05070c, 0.26));
+        scene.add(new THREE.AmbientLight(0x9fcfff, 0.12));
+        sunLight = new THREE.DirectionalLight(0xffffff, 2.35);
+        sunLight.position.set(5, 2, 4);
+        scene.add(sunLight);
 
         // Build user-lights texture FIRST (used by earth shader)
         buildUserLightsTexture();
@@ -1019,7 +1057,12 @@
             loadAsync(TEX.clouds),
             loadAsync(TEX.spec),
         ]);
-        [day, night, clouds, spec].forEach(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); });
+        [day, night, clouds].forEach(t => {
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        });
+        spec.colorSpace = THREE.NoColorSpace;
+        spec.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
         buildGlobe({ day, night, clouds, spec });
 
@@ -1059,6 +1102,7 @@
         // Sun direction in world space
         const sun = getSubsolarPoint();
         const sunVec = latLngToVec3(sun.lat, sun.lng, 1).normalize();
+        if (sunLight) sunLight.position.copy(sunVec).multiplyScalar(6);
         if (earthMaterial) {
             earthMaterial.uniforms.uSunDirection.value.copy(sunVec);
             earthMaterial.uniforms.uCameraPosition.value.copy(camera.position);
@@ -1468,7 +1512,7 @@
                     </div>
                     <div class="space-y-4 text-sm">
                         ${[
-                            ['Real 3D Earth','NASA Blue Marble (day) and Black Marble (night) textures wrapped on a WebGL globe with a custom shader that smoothly blends across the terminator.'],
+                            ['Real 3D Earth','8K NASA Blue Marble and Earth-at-Night textures wrapped on a WebGL globe with a custom shader that smoothly blends across the terminator.'],
                             ['Lights bloom with the crowd','Each click brightens real city neighborhoods. As more people from a country click, that country lights up like Earth-at-Night seen from space.'],
                             ['Real solar terminator','The day/night line follows your real UTC. Sunrise/sunset glow uses atmospheric scattering math.'],
                             ['Privacy-first','Your IP is used only to detect country. Anonymous mode always works.']
